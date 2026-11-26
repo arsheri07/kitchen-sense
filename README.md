@@ -27,9 +27,11 @@ Both restrictions and dietary/protein tags are derived automatically from each r
 
 **Weekly meal plan.** Generates a 5–7 day plan from the recipe catalog and current inventory: days tied to soon-expiring stock are placed first (soonest expiry wins), remaining days are filled greedily to minimize additional shopping across the week, with dietary preference as a tie-breaker throughout. Each day expands into the full recipe (photo, ingredients with proportions, numbered steps) with a Start Cooking shortcut.
 
-**Shopping list.** Auto-generated from a single recipe's missing ingredients or from the whole week's plan at once — items needed by more than one recipe get tagged with every recipe that needs them, not duplicated. View it as a flat checklist or grouped into collapsible per-dish sections. Manually-added items are visually distinct from recipe-generated ones. A "Copy list" button copies the current list as plain text.
+**Shopping list.** Auto-generated from a single recipe's missing ingredients or from the whole week's plan at once — items needed by more than one recipe get tagged with every recipe that needs them, not duplicated. View it as a flat checklist, grouped into collapsible per-dish sections, or **by aisle**: each item once, in the order you'd walk a store (produce, meat & seafood, dairy & eggs, pantry, sauces, drinks, frozen), and "Copy list" keeps those headings. Manually-added items are visually distinct from recipe-generated ones. A "Copy list" button copies the current list as plain text.
 
 **Ingredient swaps.** A missing ingredient isn't always a trip to the store. If something already in the inventory can stand in for it (olive oil for butter, lime for lemon, shallots for onion, parsley for cilantro), the recipe card shows the swap right on the ingredient tag (`Butter → Olive oil`, with the how-to in a tooltip), and a recipe whose every gap is covered is marked **Ready with swaps** and moved to the top of Almost There. Swaps are checked against the cook's dietary settings by re-deriving the recipe's dietary tags *with the swap applied*, so a dairy-free cook is never told to use heavy cream and a gluten-free cook is never told to thicken with flour. An inventory item covers one gap at most, and never one the recipe already uses. The weekly meal planner counts swapped ingredients as already owned when it minimizes shopping.
+
+**Per-food shelf life.** Expiry dates used to be one number per category, so chicken and eggs both got 3 days. Each item now gets its own estimate from a ~120-food table (`src/foodFacts.ts`): chicken 2 days, eggs 28, spinach 5, garlic 90, and so on, matched on whole words with the most specific term winning (`peanut butter` beats `butter`, `coconut milk` beats `milk`). Anything frozen, by name or because the scan put it in the freezer, gets 90 days; canned or dried perishables get a year. Unknown foods fall back to the category default. Because "use it soon", the meal planner's urgency ordering, and "What should I cook right now?" all read the expiry date, all three get sharper without changing their own code. The same table assigns shopping-list aisles, and a test checks that every ingredient in the 38-recipe catalog lands in a real aisle.
 
 **Cook Mode.** A full-screen, distraction-free step-by-step view for any recipe: one step at a time, large text, next/back navigation, a per-step done checkbox, and an automatically parsed countdown timer for any step that mentions a duration (e.g. "simmer 10 minutes").
 
@@ -63,7 +65,8 @@ Express app (src/app.ts) ── routes for inventory, recipes, meal plan,
 | `vision.ts` | Claude vision calls — full-photo scan and single-item re-analysis |
 | `pexels.ts` | Best-effort recipe photo lookup, cached per recipe |
 | `categories.ts` | Inventory category taxonomy (Produce, Dairy, Protein, Pantry/Canned, Condiments, Beverages, Frozen, Other) |
-| `expiry.ts` | Per-category default shelf-life estimates |
+| `expiry.ts` | Expiry estimates: per food when known, per category otherwise |
+| `foodFacts.ts` | Per-food shelf life and store aisle, longest-match on whole words; frozen/canned overrides |
 | `recipeMatch.ts` | Ready-to-make / almost-there matching, dietary-preference filtering and ranking |
 | `preferences.ts` | Dietary preference storage — restrictions, avoid terms, high-protein, quick-simple, favorite proteins, plus their free-text custom counterparts |
 | `urgency.ts` | Shared "soonest expiring ingredient per recipe" calculation |
@@ -160,4 +163,4 @@ npm install
 npm test
 ```
 
-19 unit tests on Node's built-in test runner, no database required. They cover swap planning (including the dietary-safety and no-double-use rules), dietary tag and protein derivation, catalog integrity, expiry estimates, preference scoring, and `matchRecipes()` end to end against a small in-memory stand-in for the Postgres pool. GitHub Actions runs a TypeScript type check and the tests on every push.
+26 unit tests on Node's built-in test runner, no database required. They cover swap planning (including the dietary-safety and no-double-use rules), dietary tag and protein derivation, catalog integrity, per-food expiry and aisle lookup (including words that must not match, like `ham` in `graham`), preference scoring, and `matchRecipes()` end to end against a small in-memory stand-in for the Postgres pool. GitHub Actions runs a TypeScript type check and the tests on every push.

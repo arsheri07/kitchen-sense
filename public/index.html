@@ -960,6 +960,7 @@
           <div class="view-toggle" id="shoppingViewToggle" role="group" aria-label="Group shopping list">
             <button type="button" class="view-toggle-btn active" data-view="flat">Flat</button>
             <button type="button" class="view-toggle-btn" data-view="grouped">By dish</button>
+            <button type="button" class="view-toggle-btn" data-view="aisle">By aisle</button>
           </div>
           <button id="copyListBtn" class="btn btn-ghost btn-sm">
             <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>
@@ -1850,7 +1851,22 @@ async function loadRecipeMatches() {
 }
 
 /* ============ Shopping list ============ */
-let shoppingViewMode = 'flat'; // 'flat' | 'grouped'
+let shoppingViewMode = 'flat'; // 'flat' | 'grouped' | 'aisle'
+
+// Store walking order + labels. Mirrors AISLE_ORDER in src/foodFacts.ts
+// (no build step, so kept in sync by hand like the category list).
+const AISLES = [
+  ['produce', 'Produce'], ['protein', 'Meat & seafood'], ['dairy', 'Dairy & eggs'],
+  ['pantry', 'Pantry & baking'], ['condiment', 'Sauces & condiments'], ['beverage', 'Drinks'],
+  ['frozen', 'Frozen'], ['other', 'Other'],
+];
+
+// Items grouped by aisle, in walking order, empty aisles dropped.
+function aisleGroups(items) {
+  return AISLES
+    .map(([key, label]) => [label, items.filter((i) => (i.aisle || 'other') === key)])
+    .filter(([, list]) => list.length > 0);
+}
 let lastShoppingItems = [];
 
 function sourceTagsHtml(item) {
@@ -1907,6 +1923,17 @@ function renderShoppingList() {
     return;
   }
 
+  // By aisle: each item once, in the order you'd walk the store. Aisles
+  // start open (unlike dishes) because this is the view you shop from.
+  if (shoppingViewMode === 'aisle') {
+    for (const [label, list] of aisleGroups(items)) {
+      if (!dishOverride.has('aisle:' + label)) dishOverride.set('aisle:' + label, true);
+      const section = dishGroupSection(label, list, 'aisle:' + label);
+      shoppingListEl.appendChild(section);
+    }
+    return;
+  }
+
   // Grouped by dish: an item needed by 2+ recipes appears under each of
   // them (you need to buy it either way). Manually-added items with no
   // recipe source get their own trailing group.
@@ -1936,8 +1963,8 @@ function renderShoppingList() {
 // up front, rows revealed only on a deliberate click.
 const dishOverride = new Map(); // dish name -> forced expanded state (session-remembered)
 
-function dishGroupSection(dishName, items) {
-  const expanded = dishOverride.has(dishName) ? dishOverride.get(dishName) : false;
+function dishGroupSection(dishName, items, stateKey = dishName) {
+  const expanded = dishOverride.has(stateKey) ? dishOverride.get(stateKey) : false;
 
   const section = document.createElement('div');
   section.className = 'category-group' + (expanded ? ' expanded' : '');
@@ -1963,7 +1990,7 @@ function dishGroupSection(dishName, items) {
     section.classList.toggle('expanded', nowExpanded);
     section.querySelector('.category-header').setAttribute('aria-expanded', String(nowExpanded));
     section.querySelector('.category-content').toggleAttribute('inert', !nowExpanded);
-    dishOverride.set(dishName, nowExpanded);
+    dishOverride.set(stateKey, nowExpanded);
   });
 
   return section;
@@ -2133,11 +2160,14 @@ copyListBtn.addEventListener('click', async () => {
     return;
   }
 
-  const lines = lastShoppingItems.map((item) => {
+  const line = (item) => {
     const sources = item.recipeNames.length > 0 ? ` (${item.recipeNames.join(', ')})` : '';
     return `- ${item.ingredientName}${sources}`;
-  });
-  const text = `Shopping List\n${lines.join('\n')}`;
+  };
+  // In the aisle view, copy it the way you'll shop it.
+  const text = shoppingViewMode === 'aisle'
+    ? `Shopping List\n${aisleGroups(lastShoppingItems).map(([label, list]) => `\n${label}\n${list.map(line).join('\n')}`).join('\n')}`
+    : `Shopping List\n${lastShoppingItems.map(line).join('\n')}`;
 
   try {
     if (navigator.clipboard && window.isSecureContext) {

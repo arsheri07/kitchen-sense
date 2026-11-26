@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-26
+
+### Added
+- **Per-food shelf life** (`src/foodFacts.ts`, `estimateItemExpiry`). Scanned and manually added items get an expiry from a ~120-food table (chicken 2 days, eggs 28, garlic 90) instead of one number per category. Whole-word, longest-term matching; frozen items get 90 days, canned/dried perishables 365; unknown foods fall back to the category default. Sharpens "use it soon", meal-plan urgency, and "What should I cook right now?".
+- **Shopping list by aisle.** A third view next to Flat and By dish: items in store walking order, aisles open by default. "Copy list" in this view keeps the aisle headings. API items gain an `aisle` field.
+- 7 tests (26 total), including one that every catalog ingredient maps to a real aisle.
+
 ## 2026-11-20
 
 ### Added

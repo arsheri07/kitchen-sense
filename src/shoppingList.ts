@@ -1,6 +1,7 @@
 import { Pool } from 'pg';
 import { matchRecipes } from './recipeMatch';
 import { getMealPlan } from './mealPlan';
+import { aisleFor } from './foodFacts';
 
 export interface ShoppingListItem {
   id: number;
@@ -10,6 +11,8 @@ export interface ShoppingListItem {
   recipeNames: string[];
   checked: boolean;
   createdAt: string;
+  // Store aisle (a CATEGORIES value), so the list can be walked in order.
+  aisle: string;
 }
 
 interface Row {
@@ -37,6 +40,7 @@ function toItem(row: Row): ShoppingListItem {
     recipeNames: row.recipe_names,
     checked: row.checked,
     createdAt: row.created_at,
+    aisle: aisleFor(row.ingredient_name),
   };
 }
 

@@ -209,3 +209,55 @@ test('an empty inventory still returns empty lists', async () => {
   const pool = fakePool([], [{ id: 1, name: 'X', tags: [], ings: [['Egg', 'egg']] }]);
   assert.deepEqual(await matchRecipes(pool), { readyToMake: [], almostThere: [] });
 });
+
+// ---------------------------------------------------------------- per-food shelf life + aisles
+
+import { lookupFood, shelfLifeDays, aisleFor, AISLE_ORDER } from '../src/foodFacts';
+import { estimateItemExpiry } from '../src/expiry';
+
+test('known foods get their own shelf life, not the category default', () => {
+  const from = new Date('2026-01-01T00:00:00Z');
+  assert.equal(estimateItemExpiry('Chicken thighs', 'protein', from), '2026-01-03'); // 2 days, not 3
+  assert.equal(estimateItemExpiry('Eggs (dozen)', 'protein', from), '2026-01-29'); // 28 days, not 3
+  assert.equal(estimateItemExpiry('Garlic', 'produce', from), '2026-04-01'); // 90 days, not 7
+});
+
+test('unknown foods fall back to the category default', () => {
+  const from = new Date('2026-01-01T00:00:00Z');
+  assert.equal(estimateItemExpiry('Mystery leftovers', 'dairy', from), estimateExpiryDate('dairy', from));
+});
+
+test('frozen and canned override the fresh number', () => {
+  assert.equal(shelfLifeDays('Frozen chicken breasts', 'protein'), 90);
+  assert.equal(shelfLifeDays('Chicken breasts', 'frozen'), 90); // the scan said freezer
+  assert.equal(shelfLifeDays('Canned salmon', 'pantry'), 365);
+  assert.equal(shelfLifeDays('Canned beans', 'pantry'), 730); // its own longer entry wins
+});
+
+test('the most specific term wins', () => {
+  assert.equal(lookupFood('Peanut butter')?.term, 'peanut butter');
+  assert.equal(lookupFood('Coconut milk (can)')?.term, 'coconut milk');
+  assert.equal(lookupFood('Ground beef')?.term, 'ground beef');
+  assert.equal(aisleFor('Soy sauce'), 'condiment');
+  assert.equal(aisleFor('Tomato paste'), 'pantry');
+  assert.equal(aisleFor('Tomatoes'), 'produce');
+});
+
+test('whole words only: no ham in graham, no oil in boil', () => {
+  assert.equal(lookupFood('Graham crackers')?.term, 'cracker');
+  assert.equal(lookupFood('Boil-in bag'), null);
+});
+
+test('aisles: frozen and canned beat the food, jarred condiments stay put', () => {
+  assert.equal(aisleFor('Frozen peas'), 'frozen');
+  assert.equal(aisleFor('Canned salmon'), 'pantry');
+  assert.equal(aisleFor('Pickles (jarred)'), 'condiment');
+  assert.equal(aisleFor('Paper towels'), 'other');
+});
+
+test('every ingredient in the recipe catalog lands in a real aisle', () => {
+  const misses = new Set<string>();
+  for (const r of SEED_RECIPES) for (const i of r.ingredients) if (aisleFor(i.name) === 'other') misses.add(i.name);
+  assert.deepEqual([...misses], []);
+  assert.ok(AISLE_ORDER.includes('other'));
+});

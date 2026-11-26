@@ -5,7 +5,7 @@ import { pool } from './db';
 import { uploadPhoto, getPhoto } from './storage';
 import { identifyItems, reanalyzeSingleItem } from './vision';
 import { matchRecipes, getRecipeDetail } from './recipeMatch';
-import { estimateExpiryDate } from './expiry';
+import { estimateItemExpiry } from './expiry';
 import {
   listShoppingList,
   generateFromRecipe,
@@ -136,9 +136,10 @@ app.post('/api/inventory/scan', upload.single('photo'), async (req, res) => {
           [item.quantity, item.unit, item.category, photoKey, item.confidence, existing.rows[0].id],
         );
       } else {
-        // No expiry comes back from the vision call — seed a per-category
-        // estimate so the item is immediately eligible for "use soon".
-        const expiryDate = estimateExpiryDate(item.category);
+        // No expiry comes back from the vision call — seed a per-food
+        // estimate (falling back to per-category) so the item is
+        // immediately eligible for "use soon".
+        const expiryDate = estimateItemExpiry(item.name, item.category);
         result = await pool.query(
           `INSERT INTO inventory_items (name, quantity, unit, category, photo_key, expiry_date, confidence)
            VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -179,7 +180,7 @@ app.post('/api/inventory', async (req, res) => {
     const unit = typeof body.unit === 'string' && body.unit.trim() ? body.unit.trim().slice(0, 50) : 'pcs';
     const category = typeof body.category === 'string' && VALID_CATEGORY_VALUES.has(body.category) ? body.category : 'other';
     const expiryDate =
-      typeof body.expiryDate === 'string' && body.expiryDate ? body.expiryDate : estimateExpiryDate(category);
+      typeof body.expiryDate === 'string' && body.expiryDate ? body.expiryDate : estimateItemExpiry(name, category);
 
     // Manually typed items are always full-confidence — a human chose the
     // name and quantity directly, nothing to flag for review.
