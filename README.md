@@ -156,6 +156,18 @@ No frontend build step — `public/index.html` is served as-is by `express.stati
 
 ---
 
+## Benchmark
+
+`npm run bench` (no database) runs the real planner code, `selectMealPlan` from `src/mealPlan.ts`, on 1,000 random pantries of 15 items drawn from the 38-recipe catalog, with per-food shelf lives from `foodFacts.ts`. "At-risk" food expires within the 7-day plan.
+
+| 7-day plan | At-risk food used before it spoils | Wasted per week | Items to buy per week |
+|---|---|---|---|
+| **KitchenSense** (spoils-first, then fewest new purchases) | **39.2%** | **4.07** | 14.7 |
+| Same planner, spoilage phase off | 23.0% | 5.15 | 6.8 |
+| 7 random recipes | 17.1% | 5.54 | 17.4 |
+
+The spoils-first phase uses **1.7×** as much soon-to-expire food as planning for the shortest shopping list alone, and cuts weekly waste by **21%**. The cost is real: it buys more groceries, because the recipes that rescue expiring food aren't always the ones you can already make.
+
 ## Tests
 
 ```bash

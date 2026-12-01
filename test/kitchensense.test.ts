@@ -261,3 +261,18 @@ test('every ingredient in the recipe catalog lands in a real aisle', () => {
   assert.deepEqual([...misses], []);
   assert.ok(AISLE_ORDER.includes('other'));
 });
+
+// selectMealPlan is the pure core of generateMealPlan (no database).
+import { selectMealPlan } from '../src/mealPlan';
+
+test('meal plan: food expiring soonest is cooked first, then fewest new purchases', () => {
+  const c = (id: number, name: string, missing: string[], urgencyDays: number | null) =>
+    ({ id, name, missingIngredients: missing, missingCount: missing.length, preferenceScore: 0, swaps: [], urgencyDays });
+  const plan = selectMealPlan([
+    c(1, 'Pasta', ['basil', 'cream'], null),
+    c(2, 'Omelet', [], 5),
+    c(3, 'Stir fry', ['ginger'], 1),
+    c(4, 'Toast', [], null),
+  ], 5);
+  assert.deepEqual(plan.map((r) => r.name), ['Stir fry', 'Omelet', 'Toast', 'Pasta']);
+});

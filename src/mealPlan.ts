@@ -24,31 +24,23 @@ function clampDays(requested: unknown): number {
   return MAX_DAYS;
 }
 
-// Greedy two-phase selection:
-//   1. Recipes tied to soon-expiring stock go first, soonest first — using
-//      up ingredients before they spoil is the point of a meal plan.
-//   2. Remaining days are filled by picking, one at a time, whichever
-//      not-yet-used recipe adds the FEWEST new distinct missing
-//      ingredients on top of what's already been committed to buy —
-//      the standard greedy approximation for minimizing total shopping
-//      across a selected set (ties broken by lower missingCount, then name).
-export async function generateMealPlan(pool: Pool, requestedDays: unknown): Promise<MealPlanDay[]> {
-  const days = clampDays(requestedDays);
+// The fields selectMealPlan needs; RecipeMatch plus urgencyDays satisfies it.
+export type PlanCandidate = Pick<RecipeMatch, 'id' | 'name' | 'missingIngredients' | 'missingCount' | 'preferenceScore' | 'swaps'> & {
+  urgencyDays: number | null;
+};
 
-  const { readyToMake, almostThere } = await matchRecipes(pool);
-  const allRecipes = [...readyToMake, ...almostThere];
-  const urgencyMap = await computeUrgency(pool);
-
+// Pure selection step (no database), so it can be tested and benchmarked
+// directly. See the comment above generateMealPlan for the two phases.
+export function selectMealPlan<T extends PlanCandidate>(candidates: T[], days: number): T[] {
   // What each recipe actually requires buying: its missing ingredients minus
   // any that an in-stock substitute covers (see substitutions.ts). Two
   // recipes swapping in the same item on different days is allowed — a
   // bottle of oil lasts more than one dinner.
-  const toBuy = (r: RecipeMatch) => {
+  const toBuy = (r: PlanCandidate) => {
     const swapped = new Set((r.swaps ?? []).map((s) => s.missing));
     return r.missingIngredients.filter((m) => !swapped.has(m));
   };
 
-  const candidates = allRecipes.map((r) => ({ ...r, urgencyDays: urgencyMap.get(r.id) ?? null }));
 
   // "Urgent" means expiring within the plan's own horizon (a 7-day plan
   // cares about the next 7 days) — not just "has any expiry data at all",
@@ -67,7 +59,7 @@ export async function generateMealPlan(pool: Pool, requestedDays: unknown): Prom
       return a.name.localeCompare(b.name);
     });
 
-  const selected: (RecipeMatch & { urgencyDays: number | null })[] = [];
+  const selected: T[] = [];
   const usedIds = new Set<number>();
   const cumulativeMissing = new Set<string>();
 
@@ -101,6 +93,27 @@ export async function generateMealPlan(pool: Pool, requestedDays: unknown): Prom
     usedIds.add(pick.id);
     for (const m of toBuy(pick)) cumulativeMissing.add(m.toLowerCase());
   }
+
+  return selected;
+}
+
+// Greedy two-phase selection:
+//   1. Recipes tied to soon-expiring stock go first, soonest first — using
+//      up ingredients before they spoil is the point of a meal plan.
+//   2. Remaining days are filled by picking, one at a time, whichever
+//      not-yet-used recipe adds the FEWEST new distinct missing
+//      ingredients on top of what's already been committed to buy —
+//      the standard greedy approximation for minimizing total shopping
+//      across a selected set (ties broken by lower missingCount, then name).
+export async function generateMealPlan(pool: Pool, requestedDays: unknown): Promise<MealPlanDay[]> {
+  const days = clampDays(requestedDays);
+
+  const { readyToMake, almostThere } = await matchRecipes(pool);
+  const allRecipes = [...readyToMake, ...almostThere];
+  const urgencyMap = await computeUrgency(pool);
+
+  const candidates = allRecipes.map((r) => ({ ...r, urgencyDays: urgencyMap.get(r.id) ?? null }));
+  const selected = selectMealPlan(candidates, days);
 
   await pool.query('DELETE FROM meal_plan_days');
   for (let i = 0; i < selected.length; i++) {

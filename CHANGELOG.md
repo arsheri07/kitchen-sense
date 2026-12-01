@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-01
+
+### Added
+- `npm run bench` (`bench/benchmark.ts`): 1,000 simulated pantries; the spoils-first plan uses 39.2% of at-risk food before it spoils vs 23.0% without that phase (1.7×) and 17.1% for random recipes, with 21% less weekly waste.
+- Unit test for the planner's ordering (27 tests).
+
+### Changed
+- The meal-plan selection step is now a pure, exported `selectMealPlan()` that `generateMealPlan` calls, so it can be tested and benchmarked without a database. Behavior is unchanged.
+
+
 ## 2026-11-26
 
 ### Added

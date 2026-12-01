@@ -6,7 +6,8 @@
     "build": "tsc",
     "start:prod": "node dist/index.js",
     "dev": "ts-node src/index.ts",
-    "test": "TS_NODE_TRANSPILE_ONLY=1 node --require ts-node/register --test test/*.test.ts"
+    "test": "TS_NODE_TRANSPILE_ONLY=1 node --require ts-node/register --test test/*.test.ts",
+    "bench": "TS_NODE_TRANSPILE_ONLY=1 node --require ts-node/register bench/benchmark.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.699.0",
