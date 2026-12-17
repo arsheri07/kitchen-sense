@@ -175,4 +175,4 @@ npm install
 npm test
 ```
 
-26 unit tests on Node's built-in test runner, no database required. They cover swap planning (including the dietary-safety and no-double-use rules), dietary tag and protein derivation, catalog integrity, per-food expiry and aisle lookup (including words that must not match, like `ham` in `graham`), preference scoring, and `matchRecipes()` end to end against a small in-memory stand-in for the Postgres pool. GitHub Actions runs a TypeScript type check and the tests on every push.
+27 unit tests on Node's built-in test runner, no database required. They cover swap planning (including the dietary-safety and no-double-use rules), dietary tag and protein derivation, catalog integrity, per-food expiry and aisle lookup (including words that must not match, like `ham` in `graham`), preference scoring, and `matchRecipes()` end to end against a small in-memory stand-in for the Postgres pool. GitHub Actions runs a TypeScript type check and the tests on every push.
