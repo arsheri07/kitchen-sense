@@ -11,6 +11,13 @@ Built solo in 48 hours for **The Zerops Challenge** (WeMakeDevs × Zerops).
 > The live deployment was retired once the hackathon credit period ended.
 > The walkthrough video shows the full flow.
 
+**At a glance**
+
+- Photo to inventory: Claude vision reads fridge and pantry photos into a PostgreSQL inventory
+- Meal planner cooks what spoils first: in 1,000 simulated pantries it used 1.7× as much expiring food and cut waste 21%
+- Dietary restrictions are a hard filter; preferences only reorder recipes
+- Node.js, TypeScript, Express, PostgreSQL; 27 unit tests run in GitHub Actions
+
 ---
 
 ## What it does
